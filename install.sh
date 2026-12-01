@@ -29,7 +29,7 @@ if [ -f "$SCRIPT_DIR/statusline.sh" ] && [ -f "$SCRIPT_DIR/uninstall.sh" ]; then
   cp "$SCRIPT_DIR/statusline.sh" "$INSTALL_DIR/statusline.sh"
   cp "$SCRIPT_DIR/uninstall.sh" "$INSTALL_DIR/uninstall.sh"
 else
-  BASE_URL="https://raw.githubusercontent.com/LeanoA/agy-cli-statusline/main"
+  BASE_URL="https://raw.githubusercontent.com/rogerpousada/agy-cli-statusline/main"
   download_file "${BASE_URL}/statusline.sh" "$INSTALL_DIR/statusline.sh"
   download_file "${BASE_URL}/uninstall.sh" "$INSTALL_DIR/uninstall.sh"
 fi

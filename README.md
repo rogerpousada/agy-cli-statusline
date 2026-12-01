@@ -30,11 +30,11 @@ To get the most out of the visual experience, you should use a [Nerd Font](https
 You can install the tool directly using the following remote installation one-liner:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/LeanoA/agy-cli-statusline/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/rogerpousada/agy-cli-statusline/main/install.sh | sh
 ```
 Or, if `curl` is unavailable:
 ```bash
-wget -qO- https://raw.githubusercontent.com/LeanoA/agy-cli-statusline/main/install.sh | sh
+wget -qO- https://raw.githubusercontent.com/rogerpousada/agy-cli-statusline/main/install.sh | sh
 ```
 
 Alternatively, if you have cloned the repository, you can install it locally:

@@ -107,9 +107,9 @@ EOF
   
   run cat "$HOME/.local/share/agy-statusline/statusline.sh"
   echo "cat statusline status: $status output: $output" >&2
-  [[ "$output" == *"MOCK_CONTENT_FOR_https://raw.githubusercontent.com/LeanoA/agy-cli-statusline/main/statusline.sh"* ]]
+  [[ "$output" == *"MOCK_CONTENT_FOR_https://raw.githubusercontent.com/rogerpousada/agy-cli-statusline/main/statusline.sh"* ]]
   
   run cat "$HOME/.local/share/agy-statusline/uninstall.sh"
   echo "cat uninstall status: $status output: $output" >&2
-  [[ "$output" == *"MOCK_CONTENT_FOR_https://raw.githubusercontent.com/LeanoA/agy-cli-statusline/main/uninstall.sh"* ]]
+  [[ "$output" == *"MOCK_CONTENT_FOR_https://raw.githubusercontent.com/rogerpousada/agy-cli-statusline/main/uninstall.sh"* ]]
 }
