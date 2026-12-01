@@ -59,6 +59,7 @@ The status line dynamically renders the following data from the JSON payload:
 *   **Status Indicator**: Shows the current agent state (Idle, Thinking, Working, Blocked).
 *   **App Name**: Displays `Agy CLI`.
 *   **Model**: The active LLM model. When running in `Orchestrator` mode, resolves the configured planner and executor roles from `AGY_SETTINGS_FILE` and displays `Orch: <Planner> → <Executor>` (using `->` in Classic Mode).
+*   **Directory**: The current working directory (`cwd`), shortening `$HOME` to `~` and truncating deep paths to the last two segments (`…/parent/dir`, or `.../parent/dir` in Classic Mode).
 *   **Git**: Current branch and dirty state indicator.
 *   **Context**: Progress bar and percentage for context window usage.
 *   **Workers**: Active subagents and background tasks.

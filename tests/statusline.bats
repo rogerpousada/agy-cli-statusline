@@ -172,7 +172,7 @@ setup() {
 }
 
 @test "Classic Mode: uses standard unicode/emoji characters instead of Nerd Fonts" {
-  run bash -c "echo '{\"agent_state\":\"thinking\",\"product\":\"Test\",\"model\":{\"display_name\":\"gemini\"},\"context_window\":{\"used_percentage\":50},\"task_count\":2,\"subagents\":[{\"status\":\"running\"}],\"terminal_width\":200,\"quota\":{\"gemini-5h\":{\"remaining_fraction\":0.5,\"reset_in_seconds\":18000}}}' | AGY_CLASSIC_MODE=1 bash \"$SCRIPT\""
+  run bash -c "echo '{\"agent_state\":\"thinking\",\"product\":\"Test\",\"model\":{\"display_name\":\"gemini\"},\"cwd\":\"/a/b/c/d\",\"context_window\":{\"used_percentage\":50},\"task_count\":2,\"subagents\":[{\"status\":\"running\"}],\"terminal_width\":200,\"quota\":{\"gemini-5h\":{\"remaining_fraction\":0.5,\"reset_in_seconds\":18000}}}' | AGY_CLASSIC_MODE=1 bash \"$SCRIPT\""
   
   [ "$status" -eq 0 ]
   # Assert that Nerd Font icons are NOT present
@@ -181,6 +181,7 @@ setup() {
   [[ ! "$output" == *""* ]]
   [[ ! "$output" == *""* ]]
   [[ ! "$output" == *"󰚩"* ]]
+  [[ ! "$output" == *"󰉋"* ]]
   [[ ! "$output" == *""* ]]
   [[ ! "$output" == *""* ]]
   [[ ! "$output" == *"󰘦"* ]]
@@ -192,6 +193,8 @@ setup() {
   # Assert that fallback characters are present
   [[ "$output" == *"[THINK]"* ]]  # thinking state
   [[ "$output" == *"[MDL]"* ]]    # model
+  [[ "$output" == *"[DIR]"* ]]    # cwd
+  [[ "$output" == *".../c/d"* ]]  # truncated cwd
   [[ "$output" == *"[CTX]"* ]]    # context
   [[ "$output" == *"[SUB]"* ]]    # subagents
   [[ "$output" == *"[TSK]"* ]]    # tasks
@@ -516,4 +519,78 @@ EOF
   run bash -c "printf '%s' '$payload' | BASH_ENV=\"$env_file\" bash \"$SCRIPT\""
   [ "$status" -eq 0 ]
   [[ "$output" == *"Orch: Carbon (Med) → Hydrogen (High)"* ]] || false
+}
+
+@test "CWD: deep path under HOME truncates to last two segments" {
+  run bash -c "echo '{\"model\":{\"display_name\":\"B\"},\"cwd\":\"/home/testuser/work/org/repo\",\"terminal_width\":200}' | HOME=/home/testuser bash \"$SCRIPT\""
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"󰉋 …/org/repo"* ]] || false
+}
+
+@test "CWD: short path under HOME displays with tilde prefix" {
+  run bash -c "echo '{\"model\":{\"display_name\":\"B\"},\"cwd\":\"/home/testuser/git/repo\",\"terminal_width\":200}' | HOME=/home/testuser bash \"$SCRIPT\""
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"󰉋 ~/git/repo"* ]] || false
+
+  run bash -c "echo '{\"model\":{\"display_name\":\"B\"},\"cwd\":\"/home/testuser/git\",\"terminal_width\":200}' | HOME=/home/testuser bash \"$SCRIPT\""
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"󰉋 ~/git"* ]] || false
+}
+
+@test "CWD: HOME displays as tilde and sibling prefix is not falsely matched" {
+  run bash -c "echo '{\"model\":{\"display_name\":\"B\"},\"cwd\":\"/home/testuser\",\"terminal_width\":200}' | HOME=/home/testuser bash \"$SCRIPT\""
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"󰉋 ~"* ]] || false
+
+  run bash -c "echo '{\"model\":{\"display_name\":\"B\"},\"cwd\":\"/home/testuser/\",\"terminal_width\":200}' | HOME=/home/testuser bash \"$SCRIPT\""
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"󰉋 ~"* ]] || false
+
+  run bash -c "echo '{\"model\":{\"display_name\":\"B\"},\"cwd\":\"/home/testuser2/a/b\",\"terminal_width\":200}' | HOME=/home/testuser bash \"$SCRIPT\""
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"󰉋 …/a/b"* ]] || false
+  [[ "$output" != *"~2"* ]] || false
+}
+
+@test "CWD: root and short/deep absolute paths format properly" {
+  run bash -c "echo '{\"model\":{\"display_name\":\"B\"},\"cwd\":\"/\",\"terminal_width\":200}' | HOME=/home/testuser bash \"$SCRIPT\""
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"󰉋 /"* ]] || false
+
+  run bash -c "echo '{\"model\":{\"display_name\":\"B\"},\"cwd\":\"/var/log\",\"terminal_width\":200}' | HOME=/home/testuser bash \"$SCRIPT\""
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"󰉋 /var/log"* ]] || false
+
+  run bash -c "echo '{\"model\":{\"display_name\":\"B\"},\"cwd\":\"/var/log/nginx/sites\",\"terminal_width\":200}' | HOME=/home/testuser bash \"$SCRIPT\""
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"󰉋 …/nginx/sites"* ]] || false
+}
+
+@test "CWD: handles trailing slashes and spaces in directory names" {
+  run bash -c "echo '{\"model\":{\"display_name\":\"B\"},\"cwd\":\"/a/b/c/d/\",\"terminal_width\":200}' | HOME=/home/testuser bash \"$SCRIPT\""
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"󰉋 …/c/d"* ]] || false
+
+  run bash -c "echo '{\"model\":{\"display_name\":\"B\"},\"cwd\":\"/a/b/my dir/sub dir\",\"terminal_width\":200}' | HOME=/home/testuser bash \"$SCRIPT\""
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"󰉋 …/my dir/sub dir"* ]] || false
+}
+
+@test "CWD: falls back to workspace.current_dir when cwd is omitted" {
+  run bash -c "echo '{\"model\":{\"display_name\":\"B\"},\"workspace\":{\"current_dir\":\"/home/testuser/projects/app/web\"},\"terminal_width\":200}' | HOME=/home/testuser bash \"$SCRIPT\""
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"󰉋 …/app/web"* ]] || false
+}
+
+@test "CWD: omitted cwd renders no folder icon" {
+  run bash -c "echo '{\"model\":{\"display_name\":\"B\"},\"terminal_width\":200}' | HOME=/home/testuser bash \"$SCRIPT\""
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"󰉋"* ]] || false
+  [[ "$output" != *"[DIR]"* ]] || false
+}
+
+@test "CWD: appears after Model and before Git" {
+  run bash -c "echo '{\"model\":{\"display_name\":\"TestModel\"},\"cwd\":\"/home/testuser/git/repo\",\"vcs\":{\"branch\":\"main\",\"dirty\":false},\"terminal_width\":200}' | HOME=/home/testuser bash \"$SCRIPT\""
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"TestModel"*"󰉋 ~/git/repo"*" main"* ]] || false
 }

@@ -44,7 +44,7 @@ permission_mode=$(printf "%s" "$json_payload" | jq -r '.permission_mode // .cycl
 ctx_pct=$(printf "%s" "$json_payload" | jq -r '.context_window.used_percentage // 0 | floor')
 git_branch=$(printf "%s" "$json_payload" | jq -r '.vcs?.branch? // empty')
 git_dirty=$(printf "%s" "$json_payload" | jq -r '.vcs?.dirty? // false')
-cwd=$(printf "%s" "$json_payload" | jq -r '.cwd // empty')
+cwd=$(printf "%s" "$json_payload" | jq -r '.cwd // .workspace.current_dir // empty')
 
 if [[ -z "$git_branch" && -n "$cwd" ]]; then
     if git -C "$cwd" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
@@ -336,6 +336,73 @@ format_reset() {
     fi
 }
 
+# --- Helper to format and truncate working directory ---
+format_cwd() {
+    local p="$1"
+    local ellipsis="…"
+    if [[ "${AGY_CLASSIC_MODE:-0}" == "1" ]]; then
+        ellipsis="..."
+    fi
+
+    while [[ "$p" != "/" && "$p" == */ ]]; do
+        p="${p%/}"
+    done
+
+    local home="${HOME:-}"
+    while [[ -n "$home" && "$home" != "/" && "$home" == */ ]]; do
+        home="${home%/}"
+    done
+
+    if [[ -n "$home" && "$home" != "/" ]]; then
+        if [[ "$p" == "$home" ]]; then
+            printf "%s" "~"
+            return
+        elif [[ "$p" == "$home/"* ]]; then
+            p="~${p#"$home"}"
+        fi
+    fi
+
+    if [[ "$p" == "/" || "$p" == "~" ]]; then
+        printf "%s" "$p"
+        return
+    fi
+
+    local prefix=""
+    local rest="$p"
+    if [[ "$p" == "~/"* ]]; then
+        prefix="~/"
+        rest="${p#\~/}"
+    elif [[ "$p" == "/"* ]]; then
+        prefix="/"
+        rest="${p#/}"
+    fi
+
+    local -a raw_parts=()
+    local -a parts=()
+    IFS='/' read -ra raw_parts <<< "$rest"
+    local seg
+    for seg in "${raw_parts[@]}"; do
+        if [[ -n "$seg" ]]; then
+            parts+=("$seg")
+        fi
+    done
+
+    local count="${#parts[@]}"
+    if (( count == 0 )); then
+        if [[ "$prefix" == "/" ]]; then
+            printf "/"
+        else
+            printf "%s" "${prefix%/}"
+        fi
+    elif (( count == 1 )); then
+        printf "%s%s" "$prefix" "${parts[0]}"
+    elif (( count == 2 )); then
+        printf "%s%s/%s" "$prefix" "${parts[0]}" "${parts[1]}"
+    else
+        printf "%s/%s/%s" "$ellipsis" "${parts[count-2]}" "${parts[count-1]}"
+    fi
+}
+
 # --- 5. Icon Definitions (Classic Mode Support) ---
 if [[ "${AGY_CLASSIC_MODE:-0}" == "1" ]]; then
     ICON_STATUS_IDLE="[IDLE]"
@@ -343,6 +410,7 @@ if [[ "${AGY_CLASSIC_MODE:-0}" == "1" ]]; then
     ICON_STATUS_WORKING="[RUN]"
     ICON_STATUS_BLOCKED="[BLOCK]"
     ICON_MODEL="[MDL]"
+    ICON_CWD="[DIR]"
     ICON_GIT_BRANCH="[GIT]"
     ICON_GIT_DIRTY="*"
     ICON_CTX="[CTX]"
@@ -356,6 +424,7 @@ else
     ICON_STATUS_WORKING=""
     ICON_STATUS_BLOCKED=""
     ICON_MODEL="󰚩"
+    ICON_CWD="󰉋"
     ICON_GIT_BRANCH=""
     ICON_GIT_DIRTY=""
     ICON_CTX="󰘦"
@@ -396,7 +465,13 @@ SEG_CONTENT+=("${C_FG_AGY}Agy CLI${C_RESET}")
 # 3. Model
 SEG_CONTENT+=("${C_FG_WORKING}${ICON_MODEL} ${model}${C_RESET}")
 
-# 4. Git
+# 4. Working Directory
+if [[ -n "$cwd" && "$cwd" != "null" ]]; then
+    cwd_display="$(format_cwd "$cwd")"
+    SEG_CONTENT+=("${C_FG_GRAY}${ICON_CWD} ${cwd_display}${C_RESET}")
+fi
+
+# 5. Git
 if [[ -n "$git_branch" && "$git_branch" != "null" ]]; then
     if [[ "$git_dirty" == "true" ]]; then
         SEG_CONTENT+=("${C_FG_GRAY}${ICON_GIT_BRANCH} ${git_branch} ${C_FG_WARN}${ICON_GIT_DIRTY}${C_RESET}")
@@ -405,7 +480,7 @@ if [[ -n "$git_branch" && "$git_branch" != "null" ]]; then
     fi
 fi
 
-# 5. Context
+# 6. Context
 ctx_color="${C_FG_GRAY}"
 if (( ctx_pct >= 90 )); then
     ctx_color="${C_FG_CRIT}"
@@ -415,7 +490,7 @@ fi
 ctx_bar="$(draw_bar "$ctx_pct" 5)"
 SEG_CONTENT+=("${C_FG_GRAY}${ICON_CTX}: ${ctx_color}${ctx_bar} ${ctx_pct}%${C_RESET}")
 
-# 6. Workers (Subagents & Tasks)
+# 7. Workers (Subagents & Tasks)
 if (( subagent_count > 0 || task_count > 0 )); then
     workers_content=""
     if (( subagent_count > 0 )); then
@@ -428,7 +503,7 @@ if (( subagent_count > 0 || task_count > 0 )); then
     SEG_CONTENT+=("${C_FG_THINKING}${workers_content}${C_RESET}")
 fi
 
-# 7. Quota 5H
+# 8. Quota 5H
 if [[ -n "$quota_5h_rem" ]]; then
     q5h_val="${quota_5h_eff:-$quota_5h_rem}"
     q5h_prefix=""
@@ -449,7 +524,7 @@ elif [[ -n "$quota_wk_rem" ]]; then
     SEG_CONTENT+=("${C_FG_GRAY}5H: N/A${C_RESET}")
 fi
 
-# 8. Quota 7D
+# 9. Quota 7D
 if [[ -n "$quota_wk_rem" ]]; then
     qwk_val="${quota_wk_eff:-$quota_wk_rem}"
     qwk_prefix=""
@@ -468,7 +543,7 @@ if [[ -n "$quota_wk_rem" ]]; then
     SEG_CONTENT+=("$qwk_content")
 fi
 
-# 8. Quota N/A fallback
+# 9. Quota N/A fallback
 if [[ -z "$quota_5h_rem" && -z "$quota_wk_rem" ]]; then
     SEG_CONTENT+=("${C_FG_GRAY}N/A${C_RESET}")
 fi
