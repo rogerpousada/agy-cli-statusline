@@ -48,7 +48,12 @@ if (Test-Path -LiteralPath $SettingsFile) {
     }
 }
 
-$StatuslineCmd = "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$DestStatusline`""
+if ($DestStatusline -match '\s') {
+    $expr = "'" + ($DestStatusline -replace "'", "''" -replace ' ', "'+[char]32+'") + "'"
+    $StatuslineCmd = "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command &($expr)"
+} else {
+    $StatuslineCmd = "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $DestStatusline"
+}
 $settingsMap['altScreenMode'] = 'always'
 $settingsMap['showThinking']  = $true
 $settingsMap['statusLine']    = [ordered]@{
