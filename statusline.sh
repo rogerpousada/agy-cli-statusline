@@ -205,14 +205,36 @@ update_and_project_quota() {
     if [[ -f "$quota_state_file" ]]; then
         cur_state=$(cat "$quota_state_file" 2>/dev/null || printf "{}")
     fi
-    local snap_raw snap_rem snap_ts snap_tok prev_rem prev_ts prev_tok
-    IFS=$'\t' read -r snap_raw snap_rem snap_ts snap_tok prev_rem prev_ts prev_tok <<< "$(printf "%s" "$cur_state" | jq -r --arg k "$skey" '
+    local snap_raw="" snap_rem="" snap_ts="" snap_tok="0" prev_rem="" prev_ts="" prev_tok="0" active_ts="" prev_raw=""
+    local -a state_fields=()
+    mapfile -t state_fields < <(printf "%s" "$cur_state" | jq -r --arg k "$skey" '
         .[$k] | if . != null then
-            "\(.raw // "")\t\(.rem // "")\t\(.ts // "")\t\(.tokens // 0)\t\(.prev_rem // "")\t\(.prev_ts // "")\t\(.prev_tokens // 0)"
-        else "" end
-    ' 2>/dev/null || true)"
+            (.raw // ""),
+            (.rem // ""),
+            (.ts // ""),
+            (.tokens // 0),
+            (.prev_rem // ""),
+            (.prev_ts // ""),
+            (.prev_tokens // 0),
+            (.active_ts // ""),
+            (.prev_raw // "")
+        else empty end
+    ' 2>/dev/null || true)
+    if (( ${#state_fields[@]} >= 9 )); then
+        snap_raw="${state_fields[0]}"
+        snap_rem="${state_fields[1]}"
+        snap_ts="${state_fields[2]}"
+        snap_tok="${state_fields[3]}"
+        prev_rem="${state_fields[4]}"
+        prev_ts="${state_fields[5]}"
+        prev_tok="${state_fields[6]}"
+        active_ts="${state_fields[7]}"
+        prev_raw="${state_fields[8]}"
+    fi
 
+    local need_write=0
     if [[ -z "$snap_raw" || "$snap_raw" != "$braw" || ! "$snap_ts" =~ ^[0-9]+$ ]]; then
+        prev_raw="$snap_raw"
         prev_rem="$snap_rem"
         prev_ts="$snap_ts"
         prev_tok="${snap_tok:-0}"
@@ -220,23 +242,46 @@ update_and_project_quota() {
         snap_rem="$brem"
         snap_ts="$now_ts"
         snap_tok="$curr_tokens"
+        if (( is_active_turn == 1 )); then
+            active_ts="$now_ts"
+        else
+            active_ts=""
+        fi
+        need_write=1
+    elif (( is_active_turn == 1 )); then
+        if [[ ! "$active_ts" =~ ^[0-9]+$ ]]; then
+            active_ts="$now_ts"
+            need_write=1
+        fi
+    elif [[ -n "$active_ts" ]]; then
+        active_ts=""
+        need_write=1
+    fi
+
+    if (( need_write == 1 )); then
         mkdir -p "$(dirname "$quota_state_file")" 2>/dev/null || true
         local new_state
         new_state=$(printf "%s" "$cur_state" | jq -c \
             --arg k "$skey" \
-            --arg raw "$braw" \
-            --argjson rem "${brem:-0}" \
-            --argjson ts "$now_ts" \
-            --argjson tok "${curr_tokens:-0}" '
+            --arg raw "$snap_raw" \
+            --argjson rem "${snap_rem:-0}" \
+            --argjson ts "$snap_ts" \
+            --argjson tok "${snap_tok:-0}" \
+            --arg prev_raw "$prev_raw" \
+            --arg prev_rem "$prev_rem" \
+            --arg prev_ts "$prev_ts" \
+            --argjson prev_tok "${prev_tok:-0}" \
+            --arg active_ts "$active_ts" '
             . + {($k): {
                 raw: $raw,
                 rem: $rem,
                 ts: $ts,
                 tokens: $tok,
-                prev_raw: (.[$k].raw // null),
-                prev_rem: (.[$k].rem // null),
-                prev_ts: (.[$k].ts // null),
-                prev_tokens: (.[$k].tokens // 0)
+                prev_raw: (if $prev_raw == "" then null else $prev_raw end),
+                prev_rem: (if $prev_rem == "" then null else ($prev_rem | tonumber) end),
+                prev_ts: (if $prev_ts == "" then null else ($prev_ts | tonumber) end),
+                prev_tokens: $prev_tok,
+                active_ts: (if $active_ts == "" then null else ($active_ts | tonumber) end)
             }}
         ' 2>/dev/null || true)
         if [[ -n "$new_state" ]]; then
@@ -244,8 +289,11 @@ update_and_project_quota() {
         fi
     fi
 
-    local age=$(( now_ts - snap_ts ))
-    if (( age < 0 )); then age=0; fi
+    local age=0
+    if (( is_active_turn == 1 )) && [[ "$active_ts" =~ ^[0-9]+$ ]]; then
+        age=$(( now_ts - active_ts ))
+        if (( age < 0 )); then age=0; fi
+    fi
 
     local eff_rem="$brem"
     local is_proj=0

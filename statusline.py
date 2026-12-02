@@ -141,11 +141,15 @@ def _update_and_project_quota(bucket, session_id, curr_tokens, now_ts, stale_thr
     snap_rem = entry.get("rem")
     snap_ts = entry.get("ts")
     snap_tok = int(entry.get("tokens") or 0)
+    prev_raw = entry.get("prev_raw")
     prev_rem = entry.get("prev_rem")
     prev_ts = entry.get("prev_ts")
     prev_tok = int(entry.get("prev_tokens") or 0)
+    active_ts = entry.get("active_ts")
 
+    need_write = False
     if not snap_raw or snap_raw != bucket["raw"] or not isinstance(snap_ts, (int, float)):
+        prev_raw = entry.get("raw")
         prev_rem = snap_rem
         prev_ts = snap_ts
         prev_tok = snap_tok
@@ -153,15 +157,27 @@ def _update_and_project_quota(bucket, session_id, curr_tokens, now_ts, stale_thr
         snap_rem = bucket["rem"]
         snap_ts = now_ts
         snap_tok = curr_tokens
+        active_ts = now_ts if is_active_turn else None
+        need_write = True
+    elif is_active_turn:
+        if not isinstance(active_ts, (int, float)):
+            active_ts = now_ts
+            need_write = True
+    elif active_ts is not None:
+        active_ts = None
+        need_write = True
+
+    if need_write:
         state[skey] = {
             "raw": snap_raw,
             "rem": snap_rem,
             "ts": snap_ts,
             "tokens": snap_tok,
-            "prev_raw": entry.get("raw"),
+            "prev_raw": prev_raw,
             "prev_rem": prev_rem,
             "prev_ts": prev_ts,
             "prev_tokens": prev_tok,
+            "active_ts": active_ts,
         }
         try:
             os.makedirs(os.path.dirname(state_file), exist_ok=True)
@@ -171,7 +187,7 @@ def _update_and_project_quota(bucket, session_id, curr_tokens, now_ts, stale_thr
         except Exception:
             pass
 
-    age = max(0, int(now_ts - int(snap_ts)))
+    age = max(0, int(now_ts - int(active_ts))) if (is_active_turn and isinstance(active_ts, (int, float))) else 0
     eff_rem = bucket["rem"]
     is_proj = False
 

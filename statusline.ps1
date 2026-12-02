@@ -278,12 +278,18 @@ function Update-AndProjectQuota {
     $snapRem = if ($null -ne $existing) { Get-Prop $existing 'rem' $null } else { $null }
     $snapTs = if ($null -ne $existing) { Get-Prop $existing 'ts' $null } else { $null }
     $snapTok = if ($null -ne $existing) { [int64](Get-Prop $existing 'tokens' 0) } else { [int64]0 }
+    $prevRaw = if ($null -ne $existing) { Get-Prop $existing 'prev_raw' $null } else { $null }
     $prevRem = if ($null -ne $existing) { Get-Prop $existing 'prev_rem' $null } else { $null }
     $prevTs = if ($null -ne $existing) { Get-Prop $existing 'prev_ts' $null } else { $null }
     $prevTok = if ($null -ne $existing) { [int64](Get-Prop $existing 'prev_tokens' 0) } else { [int64]0 }
+    $activeTs = if ($null -ne $existing) { Get-Prop $existing 'active_ts' $null } else { $null }
 
     $validSnapTs = ($null -ne $snapTs -and [string]$snapTs -match '^\d+$')
+    $validActiveTs = ($null -ne $activeTs -and [string]$activeTs -match '^\d+$')
+    $needWrite = $false
+
     if ([string]::IsNullOrEmpty($snapRaw) -or $snapRaw -ne $Bucket.Raw -or -not $validSnapTs) {
+        $prevRaw = if ($null -ne $existing) { Get-Prop $existing 'raw' $null } else { $null }
         $prevRem = $snapRem
         $prevTs = $snapTs
         $prevTok = $snapTok
@@ -291,16 +297,32 @@ function Update-AndProjectQuota {
         $snapRem = $Bucket.Rem
         $snapTs = $nowTs
         $snapTok = $currTokens
+        $activeTs = if ($isActiveTurn) { $nowTs } else { $null }
+        $validActiveTs = $isActiveTurn
+        $needWrite = $true
+    } elseif ($isActiveTurn) {
+        if (-not $validActiveTs) {
+            $activeTs = $nowTs
+            $validActiveTs = $true
+            $needWrite = $true
+        }
+    } elseif ($null -ne $activeTs) {
+        $activeTs = $null
+        $validActiveTs = $false
+        $needWrite = $true
+    }
 
+    if ($needWrite) {
         $stateMap[$skey] = [ordered]@{
             raw         = $snapRaw
             rem         = [int]$snapRem
             ts          = [int64]$snapTs
             tokens      = [int64]$snapTok
-            prev_raw    = if ($null -ne $existing) { Get-Prop $existing 'raw' $null } else { $null }
+            prev_raw    = $prevRaw
             prev_rem    = $prevRem
             prev_ts     = $prevTs
             prev_tokens = [int64]$prevTok
+            active_ts   = if ($validActiveTs) { [int64]$activeTs } else { $null }
         }
 
         try {
@@ -314,8 +336,11 @@ function Update-AndProjectQuota {
         }
     }
 
-    $age = [int64]($nowTs - [int64]$snapTs)
-    if ($age -lt 0) { $age = 0 }
+    $age = [int64]0
+    if ($isActiveTurn -and $validActiveTs) {
+        $age = [int64]($nowTs - [int64]$activeTs)
+        if ($age -lt 0) { $age = 0 }
+    }
 
     $effRem = [int]$Bucket.Rem
     $isProj = $false

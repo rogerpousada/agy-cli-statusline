@@ -404,6 +404,32 @@ setup() {
   [[ "$output" == *"38;5;196m~13%"* ]] || false
 }
 
+@test "Quota staleness: ignores idle time gap before active turn begins" {
+  p_idle='{"agent_state":"idle","model":{"display_name":"gemini-2.5-pro"},"terminal_width":200,"quota":{"gemini-5h":{"remaining_fraction":0.92,"reset_in_seconds":3600}}}'
+  p_work='{"agent_state":"working","model":{"display_name":"gemini-2.5-pro"},"terminal_width":200,"quota":{"gemini-5h":{"remaining_fraction":0.92,"reset_in_seconds":3600}}}'
+
+  # Idle snapshot at t=1000, then user waits 30 minutes (t=2800) and starts a turn
+  run bash -c "printf '%s' '$p_idle' | AGY_STATUSLINE_NOW=1000 bash \"$SCRIPT\""
+  [ "$status" -eq 0 ]
+
+  run bash -c "printf '%s' '$p_work' | AGY_STATUSLINE_NOW=2800 bash \"$SCRIPT\""
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"~30m"* ]] || false
+  [[ "$output" != *"~"* ]] || false
+
+  # Only after >=120s inside the active turn itself should ~2m appear
+  run bash -c "printf '%s' '$p_work' | AGY_STATUSLINE_NOW=2925 bash \"$SCRIPT\""
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"~2m"* ]] || false
+
+  # Returning to idle resets active_ts so a later turn at t=5000 does not show ~34m
+  run bash -c "printf '%s' '$p_idle' | AGY_STATUSLINE_NOW=2930 bash \"$SCRIPT\""
+  [ "$status" -eq 0 ]
+  run bash -c "printf '%s' '$p_work' | AGY_STATUSLINE_NOW=5000 bash \"$SCRIPT\""
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"~"* ]] || false
+}
+
 @test "Quota burn-rate: uses mid-turn live token growth to project faster quota drop" {
   p1='{"agent_state":"idle","model":{"display_name":"gemini-2.5-pro"},"context_window":{"total_input_tokens":10000,"total_output_tokens":0},"terminal_width":200,"quota":{"gemini-5h":{"remaining_fraction":0.50,"reset_in_seconds":3600}}}'
   p2='{"agent_state":"working","model":{"display_name":"gemini-2.5-pro"},"context_window":{"total_input_tokens":20000,"total_output_tokens":0},"terminal_width":200,"quota":{"gemini-5h":{"remaining_fraction":0.45,"reset_in_seconds":3300}}}'
