@@ -109,18 +109,15 @@ The repository uses [BATS](https://github.com/bats-core/bats-core) for automated
 bats tests/
 ```
 
-## Fork Changes (vs. Upstream `LeanoA/agy-cli-statusline`)
+## Key Customizations & Credits
 
-This fork (`rogerpousada/agy-cli-statusline`) extends the original repository with the following changes:
+Originally based on [`LeanoA/agy-cli-statusline`](https://github.com/LeanoA/agy-cli-statusline), this standalone repository includes the following customizations:
 
-1. **Universal Font-Safe Symbols (`statusline.sh`)**: Replaced Nerd Font PUA glyphs with standard Unicode/ASCII symbols (`●`, `◆`, `▪`, `git:`, `*`, `ctx:`, `sub:`, `tsk:`, `·`, `~`) so the status line renders cleanly in any terminal and monospace font across Windows (WSL), Linux, and macOS.
+1. **Universal Font-Safe Symbols (`statusline.sh`)**: Uses standard Unicode/ASCII symbols (`●`, `◆`, `▪`, `git:`, `*`, `ctx:`, `sub:`, `tsk:`, `·`, `~`) instead of Nerd Font PUA glyphs so the status line renders cleanly in any terminal and monospace font across Windows (WSL), Linux, and macOS.
 2. **Blinking Active Dot & Dimmed Idle (`statusline.sh`)**: Displays a blinking colored dot (`\e[5m` + `●`) while the agent is active (`thinking`, `working`, `running`, `blocked`) and a dimmed dot (`\e[38;5;238m`) when `idle`/`ready`.
 3. **Truncated Working Directory Segment (`statusline.sh`)**: Reads `.cwd` (falling back to `.workspace.current_dir`), safely shortens `$HOME` to `~` without false-matching sibling prefixes, keeps short paths intact (`~/git/repo`, `/var/log`), and truncates deeper paths to the last two segments (`…/parent/dir`, or `.../parent/dir` in Classic Mode) between Model and Git.
 4. **Opinionated CLI Defaults on Install (`install.sh`)**: Configures `"altScreenMode": "always"` and `"showThinking": true` alongside `statusLine` in `~/.gemini/antigravity-cli/settings.json` (preserving existing keys, backing up to `settings.json.bak`, and setting `chmod 600`) to keep the prompt anchored at the bottom and stream model thinking live.
-5. **Fork Remote URLs Checklist**: If you fork this repository yourself, update the repository path (`rogerpousada/agy-cli-statusline`) in:
-   - `BASE_URL` inside [`install.sh`](install.sh)
-   - `curl` / `wget` one-liners in [`README.md`](README.md)
-   - Remote download test assertions in [`tests/install.bats`](tests/install.bats)
+5. **External PR Policy (`.github/workflows/close-prs.yml`)**: This repository is kept public for easy `curl`/`wget` installation, with an automated workflow that closes pull requests opened by external contributors.
 
 ## Disclaimer
 
