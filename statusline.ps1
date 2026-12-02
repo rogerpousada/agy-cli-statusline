@@ -523,7 +523,7 @@ switch ($agentState) {
         $segments.Add("${C_BLINK}${C_FG_THINKING}${ICON_STATUS_THINKING}${C_RESET}")
     }
     { $_ -eq 'working' -or $_ -eq 'running' } {
-        $segments.Add("${C_BLINK}${C_FG_WORKING}${ICON_STATUS_WORKING}${C_RESET}")
+        $segments.Add("${C_BLINK}${C_FG_READY}${ICON_STATUS_WORKING}${C_RESET}")
     }
     'blocked' {
         $segments.Add("${C_BLINK}${C_FG_CRIT}${ICON_STATUS_BLOCKED}${C_RESET}")

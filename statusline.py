@@ -408,7 +408,7 @@ def main():
     elif agent_state == "thinking":
         segments.append(f"{C_BLINK}{C_FG_THINKING}{ICON_THINK}{C_RESET}")
     elif agent_state in ("working", "running"):
-        segments.append(f"{C_BLINK}{C_FG_WORKING}{ICON_WORK}{C_RESET}")
+        segments.append(f"{C_BLINK}{C_FG_READY}{ICON_WORK}{C_RESET}")
     elif agent_state == "blocked":
         segments.append(f"{C_BLINK}{C_FG_CRIT}{ICON_BLOCK}{C_RESET}")
     else:

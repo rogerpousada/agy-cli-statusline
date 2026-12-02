@@ -151,10 +151,14 @@ setup() {
   [[ "$output" == *$'\e[5m\e[38;2;229;192;123m●'* ]]
 }
 
-@test "Status Indicator: shows blinking blue dot when agent_state is working" {
+@test "Status Indicator: shows blinking green dot when agent_state is working or running" {
   run bash -c "echo '{\"agent_state\":\"working\",\"product\":\"A\",\"model\":{\"display_name\":\"B\"},\"terminal_width\":200}' | bash \"$SCRIPT\""
   [ "$status" -eq 0 ]
-  [[ "$output" == *$'\e[5m\e[38;2;97;175;239m●'* ]]
+  [[ "$output" == *$'\e[5m\e[38;2;183;204;133m●'* ]]
+
+  run bash -c "echo '{\"agent_state\":\"running\",\"product\":\"A\",\"model\":{\"display_name\":\"B\"},\"terminal_width\":200}' | bash \"$SCRIPT\""
+  [ "$status" -eq 0 ]
+  [[ "$output" == *$'\e[5m\e[38;2;183;204;133m●'* ]]
 }
 
 @test "Status Indicator: defaults to dimmed idle dot when agent_state is missing" {

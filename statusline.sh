@@ -498,7 +498,7 @@ case "$agent_state" in
     status_icon="${C_BLINK}${C_FG_THINKING}${ICON_STATUS_THINKING}${C_RESET}"
     ;;
   working|running)
-    status_icon="${C_BLINK}${C_FG_WORKING}${ICON_STATUS_WORKING}${C_RESET}"
+    status_icon="${C_BLINK}${C_FG_READY}${ICON_STATUS_WORKING}${C_RESET}"
     ;;
   blocked)
     status_icon="${C_BLINK}${C_FG_CRIT}${ICON_STATUS_BLOCKED}${C_RESET}"
