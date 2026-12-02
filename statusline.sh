@@ -275,6 +275,7 @@ IFS=$'\t' read -r quota_wk_age quota_wk_eff quota_wk_proj <<< "$(update_and_proj
 
 # --- 4. Theming & Colors ---
 C_RESET="\e[0m"
+C_BLINK="\e[5m"
 
 # Pastel TrueColors
 C_FG_READY="\e[38;2;183;204;133m"
@@ -283,6 +284,7 @@ C_FG_WORKING="\e[38;2;97;175;239m"
 C_FG_AGY="\e[38;2;198;120;221m"
 
 # Status & Base
+C_FG_DIM="\e[38;5;238m"
 C_FG_GRAY="\e[38;5;245m"
 C_FG_WARN="\e[38;5;214m"
 C_FG_CRIT="\e[38;5;196m"
@@ -403,7 +405,7 @@ format_cwd() {
     fi
 }
 
-# --- 5. Icon Definitions (Classic Mode Support) ---
+# --- 5. Icon Definitions (Universal Font-Safe & Classic Mode Support) ---
 if [[ "${AGY_CLASSIC_MODE:-0}" == "1" ]]; then
     ICON_STATUS_IDLE="[IDLE]"
     ICON_STATUS_THINKING="[THINK]"
@@ -419,42 +421,42 @@ if [[ "${AGY_CLASSIC_MODE:-0}" == "1" ]]; then
     ICON_QUOTA_RESET=" "
     ICON_QUOTA_STALE="~"
 else
-    ICON_STATUS_IDLE=""
-    ICON_STATUS_THINKING="󰟷"
-    ICON_STATUS_WORKING=""
-    ICON_STATUS_BLOCKED=""
-    ICON_MODEL="󰚩"
-    ICON_CWD="󰉋"
-    ICON_GIT_BRANCH=""
-    ICON_GIT_DIRTY=""
-    ICON_CTX="󰘦"
-    ICON_SUBAGENTS="󱙺"
-    ICON_TASKS="󰦕"
-    ICON_QUOTA_RESET="󱎫"
-    ICON_QUOTA_STALE="⟳"
+    ICON_STATUS_IDLE="●"
+    ICON_STATUS_THINKING="●"
+    ICON_STATUS_WORKING="●"
+    ICON_STATUS_BLOCKED="●"
+    ICON_MODEL="◆"
+    ICON_CWD="▪"
+    ICON_GIT_BRANCH="git:"
+    ICON_GIT_DIRTY="*"
+    ICON_CTX="ctx"
+    ICON_SUBAGENTS="sub:"
+    ICON_TASKS="tsk:"
+    ICON_QUOTA_RESET="·"
+    ICON_QUOTA_STALE="~"
 fi
 
 # --- 6. Segment Assembly & Line Packing ---
 
 declare -a SEG_CONTENT
 
-# 1. Status Indicator
+# 1. Status Indicator (blinking dot while active, dimmed when idle)
 status_icon=""
 case "$agent_state" in
   idle|ready)
-    status_icon="${C_FG_READY}${ICON_STATUS_IDLE}${C_RESET}"
+    status_icon="${C_FG_DIM}${ICON_STATUS_IDLE}${C_RESET}"
     ;;
   thinking)
-    status_icon="${C_FG_THINKING}${ICON_STATUS_THINKING}${C_RESET}"
+    status_icon="${C_BLINK}${C_FG_THINKING}${ICON_STATUS_THINKING}${C_RESET}"
     ;;
   working|running)
-    status_icon="${C_FG_WORKING}${ICON_STATUS_WORKING}${C_RESET}"
+    status_icon="${C_BLINK}${C_FG_WORKING}${ICON_STATUS_WORKING}${C_RESET}"
     ;;
   blocked)
-    status_icon="${C_FG_CRIT}${ICON_STATUS_BLOCKED}${C_RESET}"
+    status_icon="${C_BLINK}${C_FG_CRIT}${ICON_STATUS_BLOCKED}${C_RESET}"
     ;;
   *)
-    status_icon="${C_FG_GRAY}${ICON_STATUS_IDLE}${C_RESET}"
+    status_icon="${C_FG_DIM}${ICON_STATUS_IDLE}${C_RESET}"
     ;;
 esac
 SEG_CONTENT+=("$status_icon")

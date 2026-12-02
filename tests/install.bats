@@ -46,6 +46,12 @@ teardown() {
   
   run jq -c '.statusLine' "$HOME/.gemini/antigravity-cli/settings.json"
   [[ "$output" == '{"type":"","command":"'"$HOME"'/.local/share/agy-statusline/statusline.sh","enabled":true}' ]]
+
+  run jq -r '.altScreenMode' "$HOME/.gemini/antigravity-cli/settings.json"
+  [ "$output" = "always" ]
+
+  run jq -c '.showThinking' "$HOME/.gemini/antigravity-cli/settings.json"
+  [ "$output" = "true" ]
 }
 
 @test "Creates settings.json.bak and patches existing settings.json" {
@@ -64,6 +70,12 @@ teardown() {
   
   run jq -c '.statusLine.enabled' "$HOME/.gemini/antigravity-cli/settings.json"
   [[ "$output" == "true" ]]
+
+  run jq -r '.altScreenMode' "$HOME/.gemini/antigravity-cli/settings.json"
+  [ "$output" = "always" ]
+
+  run jq -c '.showThinking' "$HOME/.gemini/antigravity-cli/settings.json"
+  [ "$output" = "true" ]
 }
 
 @test "Does not print instructions to modify shell profile" {

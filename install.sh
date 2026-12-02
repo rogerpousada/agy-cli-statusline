@@ -48,6 +48,6 @@ else
 fi
 
 STATUSLINE_CMD="$INSTALL_DIR/statusline.sh"
-jq --arg cmd "$STATUSLINE_CMD" '. + {statusLine: {type: "", command: $cmd, enabled: true}}' "$SETTINGS_FILE" > "${SETTINGS_FILE}.tmp" && mv "${SETTINGS_FILE}.tmp" "$SETTINGS_FILE"
+jq --arg cmd "$STATUSLINE_CMD" '. + {altScreenMode: "always", showThinking: true, statusLine: {type: "", command: $cmd, enabled: true}}' "$SETTINGS_FILE" > "${SETTINGS_FILE}.tmp" && mv "${SETTINGS_FILE}.tmp" "$SETTINGS_FILE" && chmod 600 "$SETTINGS_FILE"
 
 echo "Installation successful!"

@@ -15,7 +15,7 @@ setup() {
   # Model is TestModel (should NOT be hidden)
   [[ "$output" == *"TestModel"* ]]
   # Tasks is 2 (should NOT be hidden)
-  [[ "$output" == *"󰦕 2"* ]]
+  [[ "$output" == *"tsk: 2"* ]]
   # Output must contain newlines indicating a wrap
   [[ "$output" == *$'\n'* ]]
 }
@@ -26,7 +26,7 @@ setup() {
   [ "$status" -eq 0 ]
   # All segments shown
   [[ "$output" == *"TestModel"* ]]
-  [[ "$output" == *"󰦕 2"* ]]
+  [[ "$output" == *"tsk: 2"* ]]
   [[ "$output" == *"5H: "* ]]
   
   # Ensure it is a single line (no newlines other than the final one)
@@ -37,13 +37,13 @@ setup() {
 }
 
 @test "wraps exactly at term_width - 1" {
-  # "Agy CLI" (7), " | " (3), "󰚩 B" (3). Total = 13 characters.
+  # "Agy CLI" (7), " | " (3), "◆ B" (3). Total = 13 characters.
   # If term_width=12, 7 + 3 + 3 = 13 > 12, so it wraps.
   run bash -c "echo '{\"model\":{\"display_name\":\"B\"},\"task_count\":0,\"terminal_width\":12}' | bash \"$SCRIPT\""
   [ "$status" -eq 0 ]
   
   # Check that it wrapped
-  [[ "$output" == *"Agy CLI"*$'\n'*"󰚩 B"* ]]
+  [[ "$output" == *"Agy CLI"*$'\n'*"◆ B"* ]]
 }
 
 @test "get_visible_length strips \e ANSI sequences properly" {
@@ -114,52 +114,60 @@ setup() {
 @test "Workers segment: neither icon present when subagents and tasks are empty/0" {
   run bash -c "echo '{\"product\":\"A\",\"model\":{\"display_name\":\"B\"},\"terminal_width\":200}' | bash \"$SCRIPT\""
   [ "$status" -eq 0 ]
-  [[ ! "$output" == *"󱙺"* ]]
-  [[ ! "$output" == *"󰦕"* ]]
+  [[ ! "$output" == *"sub:"* ]]
+  [[ ! "$output" == *"tsk:"* ]]
 }
 
 @test "Workers segment: shows subagent count when .subagents has 3 elements" {
   run bash -c "echo '{\"product\":\"A\",\"model\":{\"display_name\":\"B\"},\"subagents\":[{\"status\":\"running\"},{\"status\":\"active\"},{\"status\":\"running\"}],\"terminal_width\":200}' | bash \"$SCRIPT\""
   [ "$status" -eq 0 ]
-  [[ "$output" == *"󱙺 3"* ]]
-  [[ ! "$output" == *"󰦕"* ]]
+  [[ "$output" == *"sub: 3"* ]]
+  [[ ! "$output" == *"tsk:"* ]]
 }
 
 @test "Workers segment: shows task count when .task_count is 2" {
   run bash -c "echo '{\"product\":\"A\",\"model\":{\"display_name\":\"B\"},\"task_count\":2,\"terminal_width\":200}' | bash \"$SCRIPT\""
   [ "$status" -eq 0 ]
-  [[ ! "$output" == *"󱙺"* ]]
-  [[ "$output" == *"󰦕 2"* ]]
+  [[ ! "$output" == *"sub:"* ]]
+  [[ "$output" == *"tsk: 2"* ]]
 }
 
 @test "Workers segment: shows both when both are > 0" {
   run bash -c "echo '{\"product\":\"A\",\"model\":{\"display_name\":\"B\"},\"subagents\":[{\"status\":\"running\"},{\"status\":\"active\"},{\"status\":\"running\"}],\"task_count\":2,\"terminal_width\":200}' | bash \"$SCRIPT\""
   [ "$status" -eq 0 ]
-  [[ "$output" == *"󱙺 3 󰦕 2"* ]]
+  [[ "$output" == *"sub: 3 tsk: 2"* ]]
 }
 
-@test "Status Indicator: shows green idle icon when agent_state is idle" {
+@test "Status Indicator: shows dimmed non-blinking dot when agent_state is idle" {
   run bash -c "echo '{\"agent_state\":\"idle\",\"product\":\"A\",\"model\":{\"display_name\":\"B\"},\"terminal_width\":200}' | bash \"$SCRIPT\""
   [ "$status" -eq 0 ]
-  [[ "$output" == *"38;2;183;204;133m"* ]]
+  [[ "$output" == *"38;5;238m●"* ]]
+  [[ "$output" != *$'\e[5m'* ]]
 }
 
-@test "Status Indicator: shows yellow thinking icon when agent_state is thinking" {
+@test "Status Indicator: shows blinking yellow dot when agent_state is thinking" {
   run bash -c "echo '{\"agent_state\":\"thinking\",\"product\":\"A\",\"model\":{\"display_name\":\"B\"},\"terminal_width\":200}' | bash \"$SCRIPT\""
   [ "$status" -eq 0 ]
-  [[ "$output" == *"38;2;229;192;123m󰟷"* ]]
+  [[ "$output" == *$'\e[5m\e[38;2;229;192;123m●'* ]]
 }
 
-@test "Status Indicator: defaults to idle icon when agent_state is missing" {
+@test "Status Indicator: shows blinking blue dot when agent_state is working" {
+  run bash -c "echo '{\"agent_state\":\"working\",\"product\":\"A\",\"model\":{\"display_name\":\"B\"},\"terminal_width\":200}' | bash \"$SCRIPT\""
+  [ "$status" -eq 0 ]
+  [[ "$output" == *$'\e[5m\e[38;2;97;175;239m●'* ]]
+}
+
+@test "Status Indicator: defaults to dimmed idle dot when agent_state is missing" {
   run bash -c "echo '{\"product\":\"A\",\"model\":{\"display_name\":\"B\"},\"terminal_width\":200}' | bash \"$SCRIPT\""
   [ "$status" -eq 0 ]
-  [[ "$output" == *"38;2;183;204;133m"* ]]
+  [[ "$output" == *"38;5;238m●"* ]]
+  [[ "$output" != *$'\e[5m'* ]]
 }
 
 @test "Workers segment: subagent count ONLY includes running and active statuses" {
   run bash -c "echo '{\"product\":\"A\",\"model\":{\"display_name\":\"B\"},\"subagents\":[{\"status\":\"running\"},{\"status\":\"dead\"},{\"status\":\"active\"},{\"status\":\"completed\"}],\"terminal_width\":200}' | bash \"$SCRIPT\""
   [ "$status" -eq 0 ]
-  [[ "$output" == *"󱙺 2"* ]]
+  [[ "$output" == *"sub: 2"* ]]
 }
 
 @test "App Name: always outputs Agy CLI and ignores JSON persona fields" {
@@ -204,8 +212,8 @@ setup() {
 @test "Git: uses vcs payload when present" {
   run bash -c "echo '{\"product\":\"A\",\"model\":{\"display_name\":\"B\"},\"terminal_width\":200,\"vcs\":{\"branch\":\"main-test\",\"dirty\":true}}' | bash \"$SCRIPT\""
   [ "$status" -eq 0 ]
-  [[ "$output" == *"main-test"* ]] || false
-  [[ "$output" == *""* ]] || false
+  [[ "$output" == *"git: main-test"* ]] || false
+  [[ "$output" == *"*"* ]] || false
 }
 
 @test "Git: falls back to native git when vcs is omitted but cwd is present" {
@@ -220,8 +228,8 @@ setup() {
   rm -rf "$repo_dir"
   
   [ "$status" -eq 0 ]
-  [[ "$output" == *"fallback-branch"* ]] || false
-  [[ ! "$output" == *""* ]] || false
+  [[ "$output" == *"git: fallback-branch"* ]] || false
+  [[ ! "$output" == *"fallback-branch "*"*"* ]] || false
 }
 
 @test "Git: native fallback detects dirty state" {
@@ -238,8 +246,8 @@ setup() {
   rm -rf "$repo_dir"
   
   [ "$status" -eq 0 ]
-  [[ "$output" == *"fallback-branch"* ]] || false
-  [[ "$output" == *""* ]] || false
+  [[ "$output" == *"git: fallback-branch"* ]] || false
+  [[ "$output" == *"38;5;214m*"* ]] || false
 }
 
 @test "Git: native fallback in detached HEAD state" {
@@ -257,13 +265,13 @@ setup() {
   rm -rf "$repo_dir"
   
   [ "$status" -eq 0 ]
-  [[ "$output" == *" $short_sha"* ]] || false
+  [[ "$output" == *"git: $short_sha"* ]] || false
 }
 
 @test "Git: incomplete payload missing cwd shows no git info" {
   run bash -c "echo '{\"product\":\"A\",\"model\":{\"display_name\":\"B\"},\"terminal_width\":200}' | bash \"$SCRIPT\""
   [ "$status" -eq 0 ]
-  [[ ! "$output" == *""* ]] || false
+  [[ ! "$output" == *"git:"* ]] || false
 }
 
 @test "debug capture is off by default and writes nothing" {
@@ -333,15 +341,15 @@ setup() {
   [[ "$output" != *"75%"* ]] || false
 }
 
-@test "Quota staleness: shows ⟳4m during active turn when quota is unchanged for >=120s" {
+@test "Quota staleness: shows ~4m during active turn when quota is unchanged for >=120s" {
   payload='{"agent_state":"working","model":{"display_name":"gemini-2.5-pro"},"terminal_width":200,"quota":{"gemini-5h":{"remaining_fraction":0.5,"reset_in_seconds":3600},"gemini-weekly":{"remaining_fraction":0.8,"reset_in_seconds":86400}}}'
   run bash -c "printf '%s' '$payload' | AGY_STATUSLINE_NOW=1000 bash \"$SCRIPT\""
   [ "$status" -eq 0 ]
-  [[ "$output" != *"⟳"* ]] || false
+  [[ "$output" != *"~4m"* ]] || false
 
   run bash -c "printf '%s' '$payload' | AGY_STATUSLINE_NOW=1240 bash \"$SCRIPT\""
   [ "$status" -eq 0 ]
-  [[ "$output" == *"5H: "*"50%"*"⟳4m"* ]] || false
+  [[ "$output" == *"5H: "*"50%"*"~4m"* ]] || false
 }
 
 @test "Quota staleness: hides staleness badge when agent is idle or when quota value changes" {
@@ -353,12 +361,12 @@ setup() {
   [ "$status" -eq 0 ]
   run bash -c "printf '%s' '$payload_idle' | AGY_STATUSLINE_NOW=1300 bash \"$SCRIPT\""
   [ "$status" -eq 0 ]
-  [[ "$output" != *"⟳"* ]] || false
+  [[ "$output" != *"~5m"* ]] || false
 
   run bash -c "printf '%s' '$payload_fresh' | AGY_STATUSLINE_NOW=1300 bash \"$SCRIPT\""
   [ "$status" -eq 0 ]
   [[ "$output" == *"45%"* ]] || false
-  [[ "$output" != *"⟳"* ]] || false
+  [[ "$output" != *"~5m"* ]] || false
 }
 
 @test "Quota staleness: Classic Mode uses ASCII (~4m) and cache I/O failure is silent" {
@@ -388,7 +396,7 @@ setup() {
   # 200s into active turn with frozen 45%: burn rate 10%/100s -> ~25% (WARN color 38;5;214m)
   run bash -c "printf '%s' '$p2' | AGY_STATUSLINE_NOW=1300 bash \"$SCRIPT\""
   [ "$status" -eq 0 ]
-  [[ "$output" == *"38;5;214m~25%"*"⟳3m"* ]] || false
+  [[ "$output" == *"38;5;214m~25%"*"~3m"* ]] || false
 
   # 320s into active turn with frozen 45%: projected ~13% (CRIT color 38;5;196m)
   run bash -c "printf '%s' '$p2' | AGY_STATUSLINE_NOW=1420 bash \"$SCRIPT\""
@@ -524,73 +532,92 @@ EOF
 @test "CWD: deep path under HOME truncates to last two segments" {
   run bash -c "echo '{\"model\":{\"display_name\":\"B\"},\"cwd\":\"/home/testuser/work/org/repo\",\"terminal_width\":200}' | HOME=/home/testuser bash \"$SCRIPT\""
   [ "$status" -eq 0 ]
-  [[ "$output" == *"󰉋 …/org/repo"* ]] || false
+  [[ "$output" == *"▪ …/org/repo"* ]] || false
 }
 
 @test "CWD: short path under HOME displays with tilde prefix" {
   run bash -c "echo '{\"model\":{\"display_name\":\"B\"},\"cwd\":\"/home/testuser/git/repo\",\"terminal_width\":200}' | HOME=/home/testuser bash \"$SCRIPT\""
   [ "$status" -eq 0 ]
-  [[ "$output" == *"󰉋 ~/git/repo"* ]] || false
+  [[ "$output" == *"▪ ~/git/repo"* ]] || false
 
   run bash -c "echo '{\"model\":{\"display_name\":\"B\"},\"cwd\":\"/home/testuser/git\",\"terminal_width\":200}' | HOME=/home/testuser bash \"$SCRIPT\""
   [ "$status" -eq 0 ]
-  [[ "$output" == *"󰉋 ~/git"* ]] || false
+  [[ "$output" == *"▪ ~/git"* ]] || false
 }
 
 @test "CWD: HOME displays as tilde and sibling prefix is not falsely matched" {
   run bash -c "echo '{\"model\":{\"display_name\":\"B\"},\"cwd\":\"/home/testuser\",\"terminal_width\":200}' | HOME=/home/testuser bash \"$SCRIPT\""
   [ "$status" -eq 0 ]
-  [[ "$output" == *"󰉋 ~"* ]] || false
+  [[ "$output" == *"▪ ~"* ]] || false
 
   run bash -c "echo '{\"model\":{\"display_name\":\"B\"},\"cwd\":\"/home/testuser/\",\"terminal_width\":200}' | HOME=/home/testuser bash \"$SCRIPT\""
   [ "$status" -eq 0 ]
-  [[ "$output" == *"󰉋 ~"* ]] || false
+  [[ "$output" == *"▪ ~"* ]] || false
 
   run bash -c "echo '{\"model\":{\"display_name\":\"B\"},\"cwd\":\"/home/testuser2/a/b\",\"terminal_width\":200}' | HOME=/home/testuser bash \"$SCRIPT\""
   [ "$status" -eq 0 ]
-  [[ "$output" == *"󰉋 …/a/b"* ]] || false
+  [[ "$output" == *"▪ …/a/b"* ]] || false
   [[ "$output" != *"~2"* ]] || false
 }
 
 @test "CWD: root and short/deep absolute paths format properly" {
   run bash -c "echo '{\"model\":{\"display_name\":\"B\"},\"cwd\":\"/\",\"terminal_width\":200}' | HOME=/home/testuser bash \"$SCRIPT\""
   [ "$status" -eq 0 ]
-  [[ "$output" == *"󰉋 /"* ]] || false
+  [[ "$output" == *"▪ /"* ]] || false
 
   run bash -c "echo '{\"model\":{\"display_name\":\"B\"},\"cwd\":\"/var/log\",\"terminal_width\":200}' | HOME=/home/testuser bash \"$SCRIPT\""
   [ "$status" -eq 0 ]
-  [[ "$output" == *"󰉋 /var/log"* ]] || false
+  [[ "$output" == *"▪ /var/log"* ]] || false
 
   run bash -c "echo '{\"model\":{\"display_name\":\"B\"},\"cwd\":\"/var/log/nginx/sites\",\"terminal_width\":200}' | HOME=/home/testuser bash \"$SCRIPT\""
   [ "$status" -eq 0 ]
-  [[ "$output" == *"󰉋 …/nginx/sites"* ]] || false
+  [[ "$output" == *"▪ …/nginx/sites"* ]] || false
 }
 
 @test "CWD: handles trailing slashes and spaces in directory names" {
   run bash -c "echo '{\"model\":{\"display_name\":\"B\"},\"cwd\":\"/a/b/c/d/\",\"terminal_width\":200}' | HOME=/home/testuser bash \"$SCRIPT\""
   [ "$status" -eq 0 ]
-  [[ "$output" == *"󰉋 …/c/d"* ]] || false
+  [[ "$output" == *"▪ …/c/d"* ]] || false
 
   run bash -c "echo '{\"model\":{\"display_name\":\"B\"},\"cwd\":\"/a/b/my dir/sub dir\",\"terminal_width\":200}' | HOME=/home/testuser bash \"$SCRIPT\""
   [ "$status" -eq 0 ]
-  [[ "$output" == *"󰉋 …/my dir/sub dir"* ]] || false
+  [[ "$output" == *"▪ …/my dir/sub dir"* ]] || false
 }
 
 @test "CWD: falls back to workspace.current_dir when cwd is omitted" {
   run bash -c "echo '{\"model\":{\"display_name\":\"B\"},\"workspace\":{\"current_dir\":\"/home/testuser/projects/app/web\"},\"terminal_width\":200}' | HOME=/home/testuser bash \"$SCRIPT\""
   [ "$status" -eq 0 ]
-  [[ "$output" == *"󰉋 …/app/web"* ]] || false
+  [[ "$output" == *"▪ …/app/web"* ]] || false
 }
 
 @test "CWD: omitted cwd renders no folder icon" {
   run bash -c "echo '{\"model\":{\"display_name\":\"B\"},\"terminal_width\":200}' | HOME=/home/testuser bash \"$SCRIPT\""
   [ "$status" -eq 0 ]
-  [[ "$output" != *"󰉋"* ]] || false
+  [[ "$output" != *"▪"* ]] || false
   [[ "$output" != *"[DIR]"* ]] || false
 }
 
 @test "CWD: appears after Model and before Git" {
   run bash -c "echo '{\"model\":{\"display_name\":\"TestModel\"},\"cwd\":\"/home/testuser/git/repo\",\"vcs\":{\"branch\":\"main\",\"dirty\":false},\"terminal_width\":200}' | HOME=/home/testuser bash \"$SCRIPT\""
   [ "$status" -eq 0 ]
-  [[ "$output" == *"TestModel"*"󰉋 ~/git/repo"*" main"* ]] || false
+  [[ "$output" == *"TestModel"*"▪ ~/git/repo"*"git: main"* ]] || false
+}
+
+@test "Universal icons: default mode emits zero Nerd Font PUA glyphs" {
+  payload='{"agent_state":"working","model":{"display_name":"gemini-2.5-pro"},"cwd":"/home/testuser/git/repo","vcs":{"branch":"main","dirty":true},"context_window":{"used_percentage":50},"task_count":2,"subagents":[{"status":"running"}],"terminal_width":200,"quota":{"gemini-5h":{"remaining_fraction":0.5,"reset_in_seconds":18000},"gemini-weekly":{"remaining_fraction":0.8,"reset_in_seconds":604800}}}'
+  run bash -c "printf '%s' '$payload' | HOME=/home/testuser bash \"$SCRIPT\""
+  [ "$status" -eq 0 ]
+  [[ "$output" != *""* ]]
+  [[ "$output" != *"󰟷"* ]]
+  [[ "$output" != *""* ]]
+  [[ "$output" != *""* ]]
+  [[ "$output" != *"󰚩"* ]]
+  [[ "$output" != *"󰉋"* ]]
+  [[ "$output" != *""* ]]
+  [[ "$output" != *""* ]]
+  [[ "$output" != *"󰘦"* ]]
+  [[ "$output" != *"󱙺"* ]]
+  [[ "$output" != *"󰦕"* ]]
+  [[ "$output" != *"󱎫"* ]]
+  [[ "$output" != *"⟳"* ]]
 }

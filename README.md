@@ -23,7 +23,7 @@ Runtime dependencies:
 - **`bash`** and **`jq`** (required)
 - **`git`** (optional, used as a fallback when `vcs` metadata is omitted from the payload)
 
-To get the most out of the visual experience, you should use a [Nerd Font](https://www.nerdfonts.com/). The glyphs and icons that make the status line pop rely heavily on Nerd Fonts (like JetBrains Mono or FiraCode). If you absolutely cannot use one, there is a classic fallback mode available.
+No special font is required — the status line uses universal Unicode and ASCII symbols that render cleanly with any standard monospace font on Windows, Linux, and macOS. A pure-ASCII Classic Mode is also available.
 
 ## Installation
 
@@ -43,7 +43,7 @@ Alternatively, if you have cloned the repository, you can install it locally:
 ./install.sh
 ```
 
-This will deploy the script to `~/.local/share/agy-statusline` and automatically configure your Antigravity IDE (`~/.gemini/antigravity-cli/settings.json`) to use it.
+This will deploy the script to `~/.local/share/agy-statusline` and automatically configure your Antigravity CLI (`~/.gemini/antigravity-cli/settings.json`) to enable the status line along with `"altScreenMode": "always"` and `"showThinking": true` (preserving existing keys and backing up the previous file to `settings.json.bak`).
 
 ## Uninstallation
 
@@ -56,7 +56,7 @@ To safely remove the plugin and restore your Antigravity configuration to its or
 ## Segments Breakdown
 
 The status line dynamically renders the following data from the JSON payload:
-*   **Status Indicator**: Shows the current agent state (Idle, Thinking, Working, Blocked).
+*   **Status Indicator**: Shows a blinking dot (`●`) in color while the agent is active (`thinking`, `working`, `blocked`) and a dimmed dot when `idle`.
 *   **App Name**: Displays `Agy CLI`.
 *   **Model**: The active LLM model. When running in `Orchestrator` mode, resolves the configured planner and executor roles from `AGY_SETTINGS_FILE` and displays `Orch: <Planner> → <Executor>` (using `->` in Classic Mode).
 *   **Directory**: The current working directory (`cwd`), shortening `$HOME` to `~` and truncating deep paths to the last two segments (`…/parent/dir`, or `.../parent/dir` in Classic Mode).
@@ -65,11 +65,11 @@ The status line dynamically renders the following data from the JSON payload:
 *   **Workers**: Active subagents and background tasks.
 *   **Quotas**: Remaining 5H and 7D API quotas, plus reset times:
     *   **Dynamic Bucket Routing**: Automatically selects Argon (`gemini-argon-wtu-weekly`, falling back to unified `gemini-5h` / `gemini-weekly` when dedicated Argon buckets are absent), standard Gemini (`gemini-5h` / `gemini-weekly`), or third-party (`3p-5h` / `3p-weekly`) quota buckets based on the active model (or the active Orchestrator role, defaulting to the executor unless `plan` mode is reported). When a model only has a 7D bucket (such as legacy Argon WTU weekly), `5H: N/A` is rendered to preserve the two-column quota layout.
-    *   **Mid-Turn Staleness & Burn-Rate Projection**: Because `agy` only refreshes `.quota` from the backend at the end of a prompt, long active turns (`thinking`/`working`) display a staleness age badge (`⟳Xm`, configurable via `AGY_QUOTA_STALE_SECONDS`, default `120`) and project remaining quota (`~X%`) from observed time/token burn rate, applying warning (`<=40%`) and critical (`<=15%`) colors to the projected value before quota runs out.
+    *   **Mid-Turn Staleness & Burn-Rate Projection**: Because `agy` only refreshes `.quota` from the backend at the end of a prompt, long active turns (`thinking`/`working`) display a staleness age badge (`~Xm`, configurable via `AGY_QUOTA_STALE_SECONDS`, default `120`) and project remaining quota (`~X%`) from observed time/token burn rate, applying warning (`<=40%`) and critical (`<=15%`) colors to the projected value before quota runs out.
 
 ## Classic Mode
 
-If you don't have a Nerd Font installed, you can enable a fallback mode using standard Unicode characters:
+If you prefer pure ASCII labels (`[MDL]`, `[DIR]`, `[GIT]`, `[CTX]`, etc.) instead of compact Unicode symbols, enable Classic Mode:
 ```bash
 export AGY_CLASSIC_MODE=1
 ```
@@ -78,7 +78,7 @@ export AGY_CLASSIC_MODE=1
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
-| `AGY_CLASSIC_MODE` | `0` | Set to `1` to replace Nerd Font icons with ASCII/Unicode fallbacks (`~4m` instead of `⟳4m`). |
+| `AGY_CLASSIC_MODE` | `0` | Set to `1` to use pure ASCII labels (`[MDL]`, `[DIR]`, `[GIT]`, `->`, `...`). |
 | `AGY_SETTINGS_FILE` | `~/.gemini/antigravity-cli/settings.json` | Antigravity CLI settings file used to resolve Orchestrator planner/executor models. |
 | `AGY_CACHE_DIR` | `~/.cache/agy-statusline` | Directory used for quota state caching and debug capture files. |
 | `AGY_QUOTA_STALE_SECONDS` | `120` | Seconds before an unchanged quota snapshot during an active turn displays the staleness badge and burn-rate projection. |
