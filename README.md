@@ -64,7 +64,7 @@ Or locally from a cloned repository:
 .\install.ps1
 ```
 
-This deploys `statusline.ps1` and `uninstall.ps1` to `%LOCALAPPDATA%\agy-statusline` and configures `%USERPROFILE%\.gemini\antigravity-cli\settings.json` (with `settings.json.bak` backup).
+This deploys the scripts to `%LOCALAPPDATA%\agy-statusline` and configures `%USERPROFILE%\.gemini\antigravity-cli\settings.json` (with `settings.json.bak` backup). When Python 3 is installed, the installer automatically selects `statusline.py` for faster rendering; otherwise it uses `statusline.ps1` with zero external dependencies.
 
 ## Uninstallation
 

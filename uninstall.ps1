@@ -8,7 +8,7 @@ $TargetDir = if ($env:LOCALAPPDATA) {
 }
 
 Write-Host 'Removing scripts...'
-foreach ($file in @('statusline.ps1', 'uninstall.ps1')) {
+foreach ($file in @('statusline.py', 'statusline.ps1', 'uninstall.ps1')) {
     $p = Join-Path $TargetDir $file
     if (Test-Path -LiteralPath $p) {
         Remove-Item -LiteralPath $p -Force

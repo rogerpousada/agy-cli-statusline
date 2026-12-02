@@ -101,13 +101,13 @@ if ([string]::IsNullOrWhiteSpace($cwd)) {
 
 if ([string]::IsNullOrWhiteSpace($gitBranch) -and -not [string]::IsNullOrWhiteSpace($cwd) -and $cwd -ne 'null') {
     try {
-        $inTree = & git -C $cwd rev-parse --is-inside-work-tree 2>$null
+        $inTree = & git --no-optional-locks -C $cwd rev-parse --is-inside-work-tree 2>$null
         if ($LASTEXITCODE -eq 0 -and $inTree -eq 'true') {
-            $gitBranch = (& git -C $cwd branch --show-current 2>$null)
+            $gitBranch = (& git --no-optional-locks -C $cwd branch --show-current 2>$null)
             if ([string]::IsNullOrWhiteSpace($gitBranch)) {
-                $gitBranch = (& git -C $cwd rev-parse --short HEAD 2>$null)
+                $gitBranch = (& git --no-optional-locks -C $cwd rev-parse --short HEAD 2>$null)
             }
-            $porcelain = (& git -C $cwd status --porcelain -uno 2>$null)
+            $porcelain = (& git --no-optional-locks -C $cwd status --porcelain -uno 2>$null)
             $gitDirty = -not [string]::IsNullOrWhiteSpace(($porcelain -join ''))
         }
     } catch {
@@ -616,3 +616,4 @@ foreach ($seg in $segments) {
 }
 
 [Console]::Out.WriteLine($out)
+exit 0
