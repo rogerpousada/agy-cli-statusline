@@ -2,7 +2,9 @@
 
 [![AI Friendly](https://img.shields.io/badge/🤖_AI-Friendly-blue?style=flat-square)](#-for-ai-agents)
 
-![Agy Statusline Showcase](images/agy_status_line_nerdfont.png)
+![Agy Statusline Showcase](images/agy_status_line_universal.png)
+
+> Shown above: `● | Agy CLI | ◆ Gemini 4 Hydrogen (High) | ▪ ~/git/agy-cli-statusline | git: main | ctx: ░░░░░ 15% | 5H: 95% · 3h 45m | 7D: 85% · 5d 22h` (dimmed idle dot, universal font-safe icons, truncated working directory, Git branch, context usage bar, and 5H/7D quotas).
 
 ## Overview
 
@@ -107,13 +109,26 @@ The repository uses [BATS](https://github.com/bats-core/bats-core) for automated
 bats tests/
 ```
 
+## Fork Changes (vs. Upstream `LeanoA/agy-cli-statusline`)
+
+This fork (`rogerpousada/agy-cli-statusline`) extends the original repository with the following changes:
+
+1. **Universal Font-Safe Symbols (`statusline.sh`)**: Replaced Nerd Font PUA glyphs with standard Unicode/ASCII symbols (`●`, `◆`, `▪`, `git:`, `*`, `ctx:`, `sub:`, `tsk:`, `·`, `~`) so the status line renders cleanly in any terminal and monospace font across Windows (WSL), Linux, and macOS.
+2. **Blinking Active Dot & Dimmed Idle (`statusline.sh`)**: Displays a blinking colored dot (`\e[5m` + `●`) while the agent is active (`thinking`, `working`, `running`, `blocked`) and a dimmed dot (`\e[38;5;238m`) when `idle`/`ready`.
+3. **Truncated Working Directory Segment (`statusline.sh`)**: Reads `.cwd` (falling back to `.workspace.current_dir`), safely shortens `$HOME` to `~` without false-matching sibling prefixes, keeps short paths intact (`~/git/repo`, `/var/log`), and truncates deeper paths to the last two segments (`…/parent/dir`, or `.../parent/dir` in Classic Mode) between Model and Git.
+4. **Opinionated CLI Defaults on Install (`install.sh`)**: Configures `"altScreenMode": "always"` and `"showThinking": true` alongside `statusLine` in `~/.gemini/antigravity-cli/settings.json` (preserving existing keys, backing up to `settings.json.bak`, and setting `chmod 600`) to keep the prompt anchored at the bottom and stream model thinking live.
+5. **Fork Remote URLs Checklist**: If you fork this repository yourself, update the repository path (`rogerpousada/agy-cli-statusline`) in:
+   - `BASE_URL` inside [`install.sh`](install.sh)
+   - `curl` / `wget` one-liners in [`README.md`](README.md)
+   - Remote download test assertions in [`tests/install.bats`](tests/install.bats)
+
 ## Disclaimer
 
 This is my personal configuration tailored to my daily workflow. I'm sharing it in the hopes that you find it as useful and pleasant to look at as I do.
 
 ## Future Work
 
-- **Direct Mid-Turn Quota Telemetry**: While mid-turn staleness detection and time/token burn-rate projection (`~X% ⟳Xm`) mitigate delayed backend refreshes during long turns, `agy` currently updates `.quota[*].remaining_fraction` only at prompt completion. Future updates will adopt live mid-turn quota fields if `agy` exposes them natively.
+- **Direct Mid-Turn Quota Telemetry**: While mid-turn staleness detection and time/token burn-rate projection (`~X% ~Xm`) mitigate delayed backend refreshes during long turns, `agy` currently updates `.quota[*].remaining_fraction` only at prompt completion. Future updates will adopt live mid-turn quota fields if `agy` exposes them natively.
 
 ---
 
