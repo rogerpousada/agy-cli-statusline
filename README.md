@@ -19,15 +19,18 @@ I built this with a focus on adaptability and aesthetics. It dynamically adjusts
 This plugin is fully compatible with:
 - **macOS**
 - **Linux**
-- **Windows (via WSL)**
+- **Windows (via WSL or native PowerShell 5.1+ / 7+)**
 
 Runtime dependencies:
-- **`bash`** and **`jq`** (required)
+- **Linux / macOS / WSL**: **`bash`** and **`jq`** (required)
+- **Windows (PowerShell)**: **zero external dependencies** (uses native PowerShell JSON & UTF-8 APIs)
 - **`git`** (optional, used as a fallback when `vcs` metadata is omitted from the payload)
 
 No special font is required — the status line uses universal Unicode and ASCII symbols that render cleanly with any standard monospace font on Windows, Linux, and macOS. A pure-ASCII Classic Mode is also available.
 
 ## Installation
+
+### Linux / macOS / WSL
 
 You can install the tool directly using the following remote installation one-liner:
 
@@ -47,12 +50,32 @@ Alternatively, if you have cloned the repository, you can install it locally:
 
 This will deploy the script to `~/.local/share/agy-statusline` and automatically configure your Antigravity CLI (`~/.gemini/antigravity-cli/settings.json`) to enable the status line along with `"altScreenMode": "always"` and `"showThinking": true` (preserving existing keys and backing up the previous file to `settings.json.bak`).
 
+### Windows (PowerShell)
+
+Run the remote installer directly in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/rogerpousada/agy-cli-statusline/main/install.ps1 | iex
+```
+
+Or locally from a cloned repository:
+
+```powershell
+.\install.ps1
+```
+
+This deploys `statusline.ps1` and `uninstall.ps1` to `%LOCALAPPDATA%\agy-statusline` and configures `%USERPROFILE%\.gemini\antigravity-cli\settings.json` (with `settings.json.bak` backup).
+
 ## Uninstallation
 
-To safely remove the plugin and restore your Antigravity configuration to its original state, run:
-
+**Linux / macOS / WSL:**
 ```bash
 ~/.local/share/agy-statusline/uninstall.sh
+```
+
+**Windows (PowerShell):**
+```powershell
+& "$env:LOCALAPPDATA\agy-statusline\uninstall.ps1"
 ```
 
 ## Segments Breakdown
