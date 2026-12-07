@@ -10,9 +10,10 @@ setup() {
   export SETTINGS_DIR="$HOME/.gemini/antigravity-cli"
   
   mkdir -p "$TARGET_DIR"
+  touch "$TARGET_DIR/statusline.py"
   touch "$TARGET_DIR/statusline.sh"
   touch "$TARGET_DIR/uninstall.sh"
-  chmod +x "$TARGET_DIR/statusline.sh" "$TARGET_DIR/uninstall.sh"
+  chmod +x "$TARGET_DIR/statusline.py" "$TARGET_DIR/statusline.sh" "$TARGET_DIR/uninstall.sh"
 }
 
 teardown() {
@@ -23,6 +24,7 @@ teardown() {
   run "$UNINSTALL_SCRIPT"
   
   [ "$status" -eq 0 ]
+  [ ! -f "$TARGET_DIR/statusline.py" ]
   [ ! -f "$TARGET_DIR/statusline.sh" ]
   [ ! -f "$TARGET_DIR/uninstall.sh" ]
   [ ! -d "$TARGET_DIR" ]

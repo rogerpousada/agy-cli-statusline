@@ -32,6 +32,8 @@ teardown() {
   run "$INSTALL_SCRIPT"
   [ "$status" -eq 0 ]
   [ -d "$HOME/.local/share/agy-statusline" ]
+  [ -f "$HOME/.local/share/agy-statusline/statusline.py" ]
+  [ -x "$HOME/.local/share/agy-statusline/statusline.py" ]
   [ -f "$HOME/.local/share/agy-statusline/statusline.sh" ]
   [ -x "$HOME/.local/share/agy-statusline/statusline.sh" ]
   [ -f "$HOME/.local/share/agy-statusline/uninstall.sh" ]
@@ -44,14 +46,34 @@ teardown() {
   [ -d "$HOME/.gemini/antigravity-cli" ]
   [ -f "$HOME/.gemini/antigravity-cli/settings.json" ]
   
+  expected_cmd="$HOME/.local/share/agy-statusline/statusline.sh"
+  if command -v python3 >/dev/null 2>&1 && [ "$(python3 -c 'import sys; print(sys.version_info[0])' 2>/dev/null)" = "3" ]; then
+    expected_cmd="$HOME/.local/share/agy-statusline/statusline.py"
+  fi
   run jq -c '.statusLine' "$HOME/.gemini/antigravity-cli/settings.json"
-  [[ "$output" == '{"type":"","command":"'"$HOME"'/.local/share/agy-statusline/statusline.sh","enabled":true}' ]]
+  [[ "$output" == '{"type":"","command":"'"$expected_cmd"'","enabled":true}' ]]
 
   run jq -r '.altScreenMode' "$HOME/.gemini/antigravity-cli/settings.json"
   [ "$output" = "always" ]
 
   run jq -c '.showThinking' "$HOME/.gemini/antigravity-cli/settings.json"
   [ "$output" = "true" ]
+}
+
+@test "Falls back to statusline.sh in settings.json when python3 is unavailable" {
+  export FAKE_PATH="$(mktemp -d)"
+  for cmd in jq curl wget mkdir cp chmod mv rm cat dirname pwd sh; do
+    if which $cmd >/dev/null 2>&1; then
+      ln -s $(which $cmd) "$FAKE_PATH/$cmd"
+    fi
+  done
+
+  run env PATH="$FAKE_PATH" "$INSTALL_SCRIPT"
+  [ "$status" -eq 0 ]
+
+  run jq -c '.statusLine' "$HOME/.gemini/antigravity-cli/settings.json"
+  [[ "$output" == '{"type":"","command":"'"$HOME"'/.local/share/agy-statusline/statusline.sh","enabled":true}' ]]
+  rm -rf "$FAKE_PATH"
 }
 
 @test "Creates settings.json.bak and patches existing settings.json" {
@@ -117,6 +139,10 @@ EOF
   echo "output: $output" >&2
   [ "$status" -eq 0 ]
   
+  run cat "$HOME/.local/share/agy-statusline/statusline.py"
+  echo "cat statusline.py status: $status output: $output" >&2
+  [[ "$output" == *"MOCK_CONTENT_FOR_https://raw.githubusercontent.com/rogerpousada/agy-cli-statusline/main/statusline.py"* ]]
+
   run cat "$HOME/.local/share/agy-statusline/statusline.sh"
   echo "cat statusline status: $status output: $output" >&2
   [[ "$output" == *"MOCK_CONTENT_FOR_https://raw.githubusercontent.com/rogerpousada/agy-cli-statusline/main/statusline.sh"* ]]

@@ -21,19 +21,30 @@ download_file() {
   fi
 }
 
+find_python3() {
+  if command -v python3 >/dev/null 2>&1; then
+    if [ "$(python3 -c 'import sys; print(sys.version_info[0])' 2>/dev/null)" = "3" ]; then
+      return 0
+    fi
+  fi
+  return 1
+}
+
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 INSTALL_DIR="$HOME/.local/share/agy-statusline"
 mkdir -p "$INSTALL_DIR"
 
-if [ -f "$SCRIPT_DIR/statusline.sh" ] && [ -f "$SCRIPT_DIR/uninstall.sh" ]; then
+if [ -f "$SCRIPT_DIR/statusline.py" ] && [ -f "$SCRIPT_DIR/statusline.sh" ] && [ -f "$SCRIPT_DIR/uninstall.sh" ]; then
+  cp "$SCRIPT_DIR/statusline.py" "$INSTALL_DIR/statusline.py"
   cp "$SCRIPT_DIR/statusline.sh" "$INSTALL_DIR/statusline.sh"
   cp "$SCRIPT_DIR/uninstall.sh" "$INSTALL_DIR/uninstall.sh"
 else
   BASE_URL="https://raw.githubusercontent.com/rogerpousada/agy-cli-statusline/main"
+  download_file "${BASE_URL}/statusline.py" "$INSTALL_DIR/statusline.py"
   download_file "${BASE_URL}/statusline.sh" "$INSTALL_DIR/statusline.sh"
   download_file "${BASE_URL}/uninstall.sh" "$INSTALL_DIR/uninstall.sh"
 fi
-chmod +x "$INSTALL_DIR/statusline.sh" "$INSTALL_DIR/uninstall.sh"
+chmod +x "$INSTALL_DIR/statusline.py" "$INSTALL_DIR/statusline.sh" "$INSTALL_DIR/uninstall.sh"
 
 SETTINGS_DIR="$HOME/.gemini/antigravity-cli"
 SETTINGS_FILE="$SETTINGS_DIR/settings.json"
@@ -47,7 +58,11 @@ else
   echo "{}" > "$SETTINGS_FILE"
 fi
 
-STATUSLINE_CMD="$INSTALL_DIR/statusline.sh"
+if find_python3; then
+  STATUSLINE_CMD="$INSTALL_DIR/statusline.py"
+else
+  STATUSLINE_CMD="$INSTALL_DIR/statusline.sh"
+fi
 jq --arg cmd "$STATUSLINE_CMD" '. + {altScreenMode: "always", showThinking: true, statusLine: {type: "", command: $cmd, enabled: true}}' "$SETTINGS_FILE" > "${SETTINGS_FILE}.tmp" && mv "${SETTINGS_FILE}.tmp" "$SETTINGS_FILE" && chmod 600 "$SETTINGS_FILE"
 
-echo "Installation successful!"
+echo "Installation successful! ($STATUSLINE_CMD)"

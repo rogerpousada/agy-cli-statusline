@@ -7,6 +7,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 
 
@@ -121,21 +122,43 @@ def _visible_len(text):
     return len(re.sub(r"\x1b\[[0-9;]*m", "", text))
 
 
-def _update_and_project_quota(bucket, session_id, curr_tokens, now_ts, stale_threshold, is_active_turn, state_file):
-    if not bucket:
-        return 0, None, False
-
-    skey = f"{session_id}:{bucket['key']}"
-    state = {}
+def _load_quota_state(state_file):
     try:
         if os.path.isfile(state_file):
             with open(state_file, "r", encoding="utf-8") as f:
                 loaded = json.load(f)
                 if isinstance(loaded, dict):
-                    state = loaded
+                    return loaded
     except Exception:
-        state = {}
+        pass
+    return {}
 
+
+def _save_quota_state(state_file, state):
+    try:
+        state_dir = os.path.dirname(state_file)
+        if state_dir:
+            os.makedirs(state_dir, exist_ok=True)
+        fd, tmp_path = tempfile.mkstemp(prefix=".quota-state.", suffix=".tmp", dir=state_dir or ".")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(state, f, separators=(",", ":"))
+                f.write("\n")
+            os.replace(tmp_path, state_file)
+        except Exception:
+            try:
+                os.unlink(tmp_path)
+            except Exception:
+                pass
+    except Exception:
+        pass
+
+
+def _update_and_project_quota(bucket, session_id, curr_tokens, now_ts, stale_threshold, is_active_turn, state):
+    if not bucket:
+        return 0, None, False, False
+
+    skey = f"{session_id}:{bucket['key']}"
     entry = state.get(skey) if isinstance(state.get(skey), dict) else {}
     snap_raw = str(entry.get("raw") or "")
     snap_rem = entry.get("rem")
@@ -179,13 +202,6 @@ def _update_and_project_quota(bucket, session_id, curr_tokens, now_ts, stale_thr
             "prev_tokens": prev_tok,
             "active_ts": active_ts,
         }
-        try:
-            os.makedirs(os.path.dirname(state_file), exist_ok=True)
-            with open(state_file, "w", encoding="utf-8") as f:
-                json.dump(state, f, separators=(",", ":"))
-                f.write("\n")
-        except Exception:
-            pass
 
     age = max(0, int(now_ts - int(active_ts))) if (is_active_turn and isinstance(active_ts, (int, float))) else 0
     eff_rem = bucket["rem"]
@@ -208,7 +224,7 @@ def _update_and_project_quota(bucket, session_id, curr_tokens, now_ts, stale_thr
                     eff_rem = max(0, bucket["rem"] - drop)
                     is_proj = True
 
-    return age, eff_rem, is_proj
+    return age, eff_rem, is_proj, need_write
 
 
 def main():
@@ -374,12 +390,15 @@ def main():
     state_file = os.environ.get("AGY_QUOTA_STATE_FILE") or os.path.join(cache_dir, "quota-state.json")
     is_active_turn = agent_state in ("thinking", "working", "running")
 
-    q5_age, q5_eff, q5_proj = _update_and_project_quota(
-        bucket_5h, session_id, curr_tokens, now_ts, stale_threshold, is_active_turn, state_file
+    quota_state = _load_quota_state(state_file) if (bucket_5h or bucket_wk) else {}
+    q5_age, q5_eff, q5_proj, q5_dirty = _update_and_project_quota(
+        bucket_5h, session_id, curr_tokens, now_ts, stale_threshold, is_active_turn, quota_state
     )
-    qwk_age, qwk_eff, qwk_proj = _update_and_project_quota(
-        bucket_wk, session_id, curr_tokens, now_ts, stale_threshold, is_active_turn, state_file
+    qwk_age, qwk_eff, qwk_proj, qwk_dirty = _update_and_project_quota(
+        bucket_wk, session_id, curr_tokens, now_ts, stale_threshold, is_active_turn, quota_state
     )
+    if q5_dirty or qwk_dirty:
+        _save_quota_state(state_file, quota_state)
 
     C_RESET = "\x1b[0m"
     C_BLINK = "\x1b[5m"

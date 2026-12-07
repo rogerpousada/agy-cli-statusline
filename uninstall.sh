@@ -5,6 +5,9 @@ set -e
 TARGET_DIR="$HOME/.local/share/agy-statusline"
 
 echo "Removing scripts..."
+if [ -f "$TARGET_DIR/statusline.py" ]; then
+  rm -f "$TARGET_DIR/statusline.py"
+fi
 if [ -f "$TARGET_DIR/statusline.sh" ]; then
   rm -f "$TARGET_DIR/statusline.sh"
 fi

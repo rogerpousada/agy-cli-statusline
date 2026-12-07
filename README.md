@@ -22,8 +22,8 @@ This plugin is fully compatible with:
 - **Windows (via WSL or native PowerShell 5.1+ / 7+)**
 
 Runtime dependencies:
-- **Linux / macOS / WSL**: **`bash`** and **`jq`** (required)
-- **Windows (PowerShell)**: **zero external dependencies** (uses native PowerShell JSON & UTF-8 APIs)
+- **Linux / macOS / WSL**: **`jq`** (required by the installer) and **`python3`** (optional, automatically selected for faster single-process rendering via `statusline.py`) or **`bash`** (`statusline.sh` fallback)
+- **Windows (PowerShell)**: **zero external dependencies** (uses native PowerShell JSON & UTF-8 APIs, or `statusline.py` when Python 3 is installed)
 - **`git`** (optional, used as a fallback when `vcs` metadata is omitted from the payload)
 
 No special font is required — the status line uses universal Unicode and ASCII symbols that render cleanly with any standard monospace font on Windows, Linux, and macOS. A pure-ASCII Classic Mode is also available.
@@ -48,7 +48,7 @@ Alternatively, if you have cloned the repository, you can install it locally:
 ./install.sh
 ```
 
-This will deploy the script to `~/.local/share/agy-statusline` and automatically configure your Antigravity CLI (`~/.gemini/antigravity-cli/settings.json`) to enable the status line along with `"altScreenMode": "always"` and `"showThinking": true` (preserving existing keys and backing up the previous file to `settings.json.bak`).
+This will deploy the scripts to `~/.local/share/agy-statusline` and automatically configure your Antigravity CLI (`~/.gemini/antigravity-cli/settings.json`) to enable the status line along with `"altScreenMode": "always"` and `"showThinking": true` (preserving existing keys and backing up the previous file to `settings.json.bak`). When Python 3 is installed, the installer automatically selects `statusline.py` for faster single-process rendering; otherwise it falls back to `statusline.sh`.
 
 ### Windows (PowerShell)
 
